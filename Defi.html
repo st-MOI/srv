@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Duo Challenges Tech — GG & JS (Ajout Défis)</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#0f172a;color:#e5e7eb}
+  .lockscreen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;padding:20px}
+  input,button,textarea{padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#1e293b;color:#e5e7eb}
+  button{cursor:pointer}
+  .hidden{display:none}
+  .card{background:#111827;border-radius:12px;padding:14px;margin:10px}
+  .muted{color:#94a3b8;font-size:12px}
+  .scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .scorebox{background:#1e293b;padding:10px;border-radius:8px;text-align:center}
+  .big{font-size:20px;font-weight:bold}
+  .feedback{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .status{font-size:12px;color:#94a3b8}
+  a, a:visited{color:#93c5fd}
+</style>
+</head>
+<body>
+
+<div id="lockscreen" class="lockscreen">
+  <h2>🔒 Accès GG / JS</h2>
+  <p class="muted">Entrez le mot de passe correspondant</p>
+  <input type="password" id="pwdInput" placeholder="Mot de passe" />
+  <button id="enterBtn" onclick="checkPwd()">Entrer</button>
+  <p class="muted status" style="margin-top:8px">Astuce: Entrée valide aussi</p>
+</div>
+
+<div id="app" class="hidden">
+  <h1>🎯 Duo Challenges Tech — GG & JS</h1>
+  <div class="scoreboard">
+    <div class="scorebox">
+      <div>GG</div>
+      <div id="GGpoints" class="big">0 pts</div>
+      <div id="GGlevel">Niveau 1</div>
+    </div>
+    <div class="scorebox">
+      <div>JS</div>
+      <div id="JSpoints" class="big">0 pts</div>
+      <div id="JSlevel">Niveau 1</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="date"></div>
+    <div id="challenge" style="margin:10px 0"></div>
+    <textarea id="noteInput" rows="3" placeholder="Votre note ici..."></textarea>
+    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
+      <button onclick="done('GG')">GG ✅</button>
+      <button onclick="done('JS')">JS ✅</button>
+      <button onclick="clearToday()">Réinitialiser le jour</button>
+    </div>
+    <div id="feedbackArea" class="feedback"></div>
+  </div>
+
+  <div class="card">
+    <h3>Ajouter un défi</h3>
+    <input type="text" id="newChallenge" placeholder="Nouveau défi..." />
+    <button onclick="addChallenge()">Ajouter</button>
+    <div class="muted" style="margin-top:6px">Les défis ajoutés se mélangeront aux futurs jours.</div>
+  </div>
+
+  <div class="card">
+    <h3>Historique</h3>
+    <div id="history"></div>
+  </div>
+</div>
+
+<script>
+/* --- Accès --- */
+const PASSWORDS = {"1234":"GG","4321":"JS"};
+let currentUser = null;
+
+/* --- Défis --- */
+let challenges = [
+  // 20 Recherche & Résumé
+  "Cherche et résume en 5 lignes à quoi sert l’extension .bat",
+  "Cherche et résume en 5 points ce qu’est PowerShell et sa différence avec CMD",
+  "Cherche et résume en 5 lignes la différence entre .exe, .msi et .bat",
+  "Cherche et résume en 5 points ce qu’est une variable d’environnement",
+  "Cherche et résume en 5 lignes ce qu’est le PATH système et comment le modifier",
+  "Cherche et résume en 5 points ce qu’est Git et à quoi sert un commit",
+  "Cherche et résume en 5 lignes la différence entre IPv4 et IPv6",
+  "Cherche et résume en 5 points ce qu’est une API avec exemple",
+  "Cherche et résume en 5 lignes ce qu’est un fichier CSV et son usage",
+  "Cherche et résume en 5 points ce qu’est un hash MD5/SHA",
+  "Cherche et résume en 5 lignes ce qu’est une regex, avec un exemple",
+  "Cherche et résume en 5 points la différence entre HTTP et HTTPS",
+  "Cherche et résume en 5 lignes ce qu’est JSON et comment le valider",
+  "Cherche et résume en 5 points ce qu’est un serveur local (localhost)",
+  "Cherche et résume en 5 lignes la différence entre processus et thread",
+  "Cherche et résume en 5 points ce qu’est un protocole réseau TCP/IP",
+  "Cherche et résume en 5 lignes ce qu’est un firewall",
+  "Cherche et résume en 5 points ce qu’est un système d’exploitation",
+  "Cherche et résume en 5 lignes ce qu’est un langage compilé vs interprété",
+  "Cherche et résume en 5 points ce qu’est la virtualisation",
+  // 20 Mini‑Code & Scripts
+  "Code un programme qui dit Bonjour",
+  "Écris un script .bat qui affiche la date et l’heure",
+  "Écris une commande PowerShell qui liste les fichiers .txt",
+  "Écris un script .bat qui crée un dossier backup et copie les .txt",
+  "Écris un programme qui additionne deux nombres",
+  "Écris une page HTML avec un bouton Bonjour qui affiche une alerte",
+  "Écris un script PowerShell qui affiche l’adresse IP locale",
+  "Écris un script .bat qui ouvre Bloc‑notes et le navigateur",
+  "Écris un programme qui lit un fichier texte et compte les lignes",
+  "Écris un script qui renomme tous les fichiers .txt en ajoutant _OK",
+  "Écris un script pour compresser un dossier en .zip",
+  "Écris un programme qui calcule l’aire d’un cercle",
+  "Écris un batch qui supprime tous les fichiers temporaires",
+  "Écris un programme qui trie une liste de nombres",
+  "Écris un script qui sauvegarde un fichier important",
+  "Écris un code qui vérifie si un nombre est pair ou impair",
+  "Écris un programme qui convertit °C en °F",
+  "Écris un batch qui teste la connexion internet",
+  "Écris un code qui génère un mot de passe aléatoire",
+  "Écris un script qui affiche l’heure toutes les 10 sec"
+];
+
+/* --- Stockage --- */
+const storageKey = 'duoChallengesGGJSplus';
+
+function load(){
+  try{
+    return JSON.parse(localStorage.getItem(storageKey)) || {days:{},order:[],extra:[]};
+  }catch(e){
+    return {days:{},order:[],extra:[]};
+  }
+}
+function save(data){
+  localStorage.setItem(storageKey, JSON.stringify(data));
+}
+
+/* --- Outils --- */
+function todayKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function pickChallenge(recent){
+  const pool = challenges.concat(load().extra || []);
+  const avail = pool.filter(c => !recent.includes(c));
+  const base = (avail.length ? avail : pool);
+  return base[Math.floor(Math.random() * base.length)];
+}
+function ensureToday(data){
+  const key = todayKey();
+  if(!data.days[key]){
+    const recent = data.order.slice(-5).map(k => data.days[k]?.text).filter(Boolean);
+    data.days[key] = {text: pickChallenge(recent), GG:false, JS:false, feedbackGG:null, feedbackJS:null};
+    data.order.push(key);
+    save(data);
+  }
+  return key;
+}
+function computeScores(data){
+  let GGpts=0, JSpts=0;
+  data.order.forEach(k=>{
+    const d = data.days[k];
+    if(d?.GG) GGpts += 10;
+    if(d?.JS) JSpts += 10;
+  });
+  return {GGpts, JSpts};
+}
+function levelFromPoints(pts){
+  return Math.floor(pts / 50) + 1;
+}
+
+/* --- Rendu --- */
+function renderScores(data){
+  const {GGpts, JSpts} = computeScores(data);
+  document.getElementById('GGpoints').textContent = GGpts + " pts";
+  document.getElementById('JSpoints').textContent = JSpts + " pts";
+  document.getElementById('GGlevel').textContent = "Niveau " + levelFromPoints(GGpts);
+  document.getElementById('JSlevel').textContent = "Niveau " + levelFromPoints(JSpts);
+}
+function renderToday(data, key){
+  document.getElementById('date').textContent = key;
+  document.getElementById('challenge').textContent = data.days[key].text;
+  document.getElementById('noteInput').value = "";
+  renderFeedback(data, key);
+}
+function renderFeedback(data, key){
+  const area = document.getElementById('feedbackArea');
+  const d = data.days[key];
+  const parts = [];
+  if(d.feedbackGG) parts.push(`<div><strong>GG:</strong> ${escapeHtml(d.feedbackGG)}</div>`);
+  if(d.feedbackJS) parts.push(`<div><strong>JS:</strong> ${escapeHtml(d.feedbackJS)}</div>`);
+  const status = `<div class="status">Statut — GG: ${d.GG ? "✅" : "⏳"} | JS: ${d.JS ? "✅" : "⏳"}</div>`;
+  area.innerHTML = status + parts.join("");
+}
+function renderHistory(data){
+  const el = document.getElementById('history');
+  if(!data.order.length){ el.innerHTML = '<div class="muted">Aucun historique pour l’instant.</div>'; return; }
+  const rows = data.order.slice().reverse().map(k=>{
+    const d = data.days[k];
+    const gg = d.GG ? "✅" : "⏳";
+    const js = d.JS ? "✅" : "⏳";
+    return `<div class="card" style="padding:10px">
+      <div class="muted">${k}</div>
+      <div>${escapeHtml(d.text)}</div>
+      <div class="status">GG: ${gg} | JS: ${js}</div>
+    </div>`;
+  });
+  el.innerHTML = rows.join("");
+}
+function escapeHtml(str){
+  return String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+}
+
+/* --- Actions --- */
+function checkPwd(){
+  const val = document.getElementById('pwdInput').value.trim();
+  if(PASSWORDS[val]){
+    currentUser = PASSWORDS[val];
+    document.getElementById('lockscreen').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    initApp();
+  } else {
+    alert("Mot de passe incorrect");
+  }
+}
+function initApp(){
+  const data = load();
+  const key = ensureToday(data);
+  renderScores(data);
+  renderToday(data, key);
+  renderHistory(data);
+}
+function done(user){
+  const data = load();
+  const key = ensureToday(data);
+  if(user === 'GG'){ data.days[key].GG = true; }
+  if(user === 'JS'){ data.days[key].JS = true; }
+
+  const note = document.getElementById('noteInput').value.trim();
+  if(note){
+    if(user === 'GG'){ data.days[key].feedbackGG = note; }
+    if(user === 'JS'){ data.days[key].feedbackJS = note; }
+    document.getElementById('noteInput').value = "";
+  }
+
+  save(data);
+  renderScores(data);
+  renderFeedback(data, key);
+  renderHistory(data);
+}
+function clearToday(){
+  const data = load();
+  const key = ensureToday(data);
+  data.days[key].GG = false;
+  data.days[key].JS = false;
+  data.days[key].feedbackGG = null;
+  data.days[key].feedbackJS = null;
+  save(data);
+  renderScores(data);
+  renderToday(data, key);
+  renderHistory(data);
+}
+function addChallenge(){
+  const val = document.getElementById('newChallenge').value.trim();
+  if(!val){ alert("Écris un défi d’abord 🙂"); return; }
+  const data = load();
+  data.extra = data.extra || [];
+  data.extra.push(val);
+  save(data);
+  document.getElementById('newChallenge').value = '';
+  alert("Défi ajouté !");
+}
+
+/* --- UX --- */
+document.addEventListener('DOMContentLoaded', () => {
+  const pwd = document.getElementById('pwdInput');
+  if(pwd){
+    pwd.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){ checkPwd(); }
+    });
+  }
+});
+</script>
+
+</body>
+</html>
